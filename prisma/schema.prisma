@@ -1,0 +1,163 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// An ad account under the connected Meta Business Manager (System User token).
+model AdAccount {
+  id          String     @id // Meta act_<id>
+  name        String
+  currency    String
+  timezone    String
+  status      String // e.g. ACTIVE, DISABLED
+  campaigns   Campaign[]
+  insights    InsightSnapshot[]
+  suggestions Suggestion[]
+  lastSyncAt  DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model Campaign {
+  id           String     @id // Meta campaign id
+  adAccountId  String
+  adAccount    AdAccount  @relation(fields: [adAccountId], references: [id], onDelete: Cascade)
+  name         String
+  objective    String?
+  status       String
+  dailyBudget  Decimal?   @db.Decimal(14, 2)
+  lifetimeBudget Decimal? @db.Decimal(14, 2)
+  adSets       AdSet[]
+  insights     InsightSnapshot[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([adAccountId])
+}
+
+model AdSet {
+  id          String    @id // Meta adset id
+  campaignId  String
+  campaign    Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  name        String
+  status      String
+  dailyBudget Decimal?  @db.Decimal(14, 2)
+  targeting   Json?
+  ads         Ad[]
+  insights    InsightSnapshot[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([campaignId])
+}
+
+model Ad {
+  id            String    @id // Meta ad id
+  adSetId       String
+  adSet         AdSet     @relation(fields: [adSetId], references: [id], onDelete: Cascade)
+  name          String
+  status        String
+  creativeId    String?
+  thumbnailUrl  String?
+  insights      InsightSnapshot[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([adSetId])
+}
+
+// Point-in-time (daily) metrics snapshot, at whichever level was fetched.
+// Exactly one of adAccountId/campaignId/adSetId/adId should scope the row alongside `level`.
+model InsightSnapshot {
+  id            String     @id @default(cuid())
+  level         InsightLevel
+  date          DateTime   @db.Date
+
+  adAccountId   String?
+  adAccount     AdAccount? @relation(fields: [adAccountId], references: [id], onDelete: Cascade)
+  campaignId    String?
+  campaign      Campaign?  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  adSetId       String?
+  adSet         AdSet?     @relation(fields: [adSetId], references: [id], onDelete: Cascade)
+  adId          String?
+  ad            Ad?        @relation(fields: [adId], references: [id], onDelete: Cascade)
+
+  spend         Decimal    @db.Decimal(14, 2)
+  impressions   BigInt
+  clicks        BigInt
+  reach         BigInt
+  frequency     Decimal    @db.Decimal(10, 4)
+  ctr           Decimal    @db.Decimal(10, 4)
+  cpc           Decimal?   @db.Decimal(14, 4)
+  cpm           Decimal?   @db.Decimal(14, 4)
+  results       Int?
+  costPerResult Decimal?   @db.Decimal(14, 4)
+
+  createdAt     DateTime   @default(now())
+
+  @@unique([level, adAccountId, campaignId, adSetId, adId, date])
+  @@index([date])
+}
+
+enum InsightLevel {
+  ACCOUNT
+  CAMPAIGN
+  ADSET
+  AD
+}
+
+// A suggestion produced by the analysis engine, awaiting the manager's approval.
+model Suggestion {
+  id           String            @id @default(cuid())
+  adAccountId  String
+  adAccount    AdAccount         @relation(fields: [adAccountId], references: [id], onDelete: Cascade)
+  scope        InsightLevel
+  entityId     String // id of the campaign/adset/ad this suggestion targets
+  entityName   String
+  type         SuggestionType
+  title        String
+  rationale    String
+  metrics      Json? // supporting numbers captured at generation time
+  status       SuggestionStatus  @default(PENDING)
+  createdAt    DateTime          @default(now())
+  resolvedAt   DateTime?
+
+  @@index([adAccountId, status])
+}
+
+enum SuggestionType {
+  CREATIVE_FATIGUE
+  BUDGET_REALLOCATION
+  HIGH_CPA
+  LOW_CTR
+  AUDIENCE_OVERLAP
+  SCALING_OPPORTUNITY
+  OTHER
+}
+
+enum SuggestionStatus {
+  PENDING
+  APPROVED
+  DISMISSED
+  APPLIED
+}
+
+// Creative theme ideas sourced from public sources (Meta Ad Library, trends, etc).
+model CreativeIdea {
+  id          String   @id @default(cuid())
+  source      String // e.g. "meta_ad_library", "google_trends"
+  niche       String?
+  headline    String
+  summary     String
+  sourceUrl   String?
+  rawPayload  Json?
+  createdAt   DateTime @default(now())
+}
