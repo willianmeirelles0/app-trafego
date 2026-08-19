@@ -149,20 +149,19 @@ export async function runSync(daysBack = 14) {
           const campaignId = level === "campaign" || level === "adset" || level === "ad" ? (row.campaign_id ?? null) : null;
           const adSetId = level === "adset" || level === "ad" ? (row.adset_id ?? null) : null;
           const adId = level === "ad" ? (row.ad_id ?? null) : null;
+          const entityId = adId ?? adSetId ?? campaignId ?? account.id;
 
           await prisma.insightSnapshot.upsert({
             where: {
-              level_adAccountId_campaignId_adSetId_adId_date: {
+              level_entityId_date: {
                 level: LEVEL_MAP[level],
-                adAccountId: account.id,
-                campaignId,
-                adSetId,
-                adId,
+                entityId,
                 date: new Date(row.date_start),
               },
-            } as never,
+            },
             create: {
               level: LEVEL_MAP[level],
+              entityId,
               date: new Date(row.date_start),
               adAccountId: account.id,
               campaignId,

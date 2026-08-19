@@ -75,14 +75,17 @@ model Ad {
 }
 
 // Point-in-time (daily) metrics snapshot, at whichever level was fetched.
-// Exactly one of adAccountId/campaignId/adSetId/adId should scope the row alongside `level`.
+// `entityId` is the id of the account/campaign/adset/ad this row is about (whichever
+// applies for `level`) and, together with level+date, is what makes a row unique —
+// kept as its own non-nullable field because compound unique lookups can't match NULLs.
 model InsightSnapshot {
   id            String     @id @default(cuid())
   level         InsightLevel
+  entityId      String
   date          DateTime   @db.Date
 
-  adAccountId   String?
-  adAccount     AdAccount? @relation(fields: [adAccountId], references: [id], onDelete: Cascade)
+  adAccountId   String
+  adAccount     AdAccount  @relation(fields: [adAccountId], references: [id], onDelete: Cascade)
   campaignId    String?
   campaign      Campaign?  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   adSetId       String?
@@ -103,8 +106,9 @@ model InsightSnapshot {
 
   createdAt     DateTime   @default(now())
 
-  @@unique([level, adAccountId, campaignId, adSetId, adId, date])
+  @@unique([level, entityId, date])
   @@index([date])
+  @@index([adAccountId])
 }
 
 enum InsightLevel {

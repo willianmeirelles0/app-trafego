@@ -69,7 +69,7 @@ export default async function AccountsPage() {
             <p className="text-xs text-neutral-500">gasto nos últimos 7 dias</p>
             {pendingSuggestions > 0 && (
               <p className="mt-3 text-sm font-medium text-amber-600">
-                {pendingSuggestions} sugestão{pendingSuggestions > 1 ? "ões" : ""} pendente
+                {pendingSuggestions} {pendingSuggestions > 1 ? "sugestões" : "sugestão"} pendente
                 {pendingSuggestions > 1 ? "s" : ""}
               </p>
             )}
